@@ -249,6 +249,8 @@ public class DBWorkload {
 
             boolean createDone = false;
             boolean loadDone = false;
+            // Workloads with no request inside the measure window; the run fails once all workloads finish
+            List<String> unmeasuredWorkloads = new ArrayList<>();
 
 
             Set<String> uniqueRunWorkloads = new HashSet<>();
@@ -811,7 +813,11 @@ public class DBWorkload {
                             if(checkZeroRows){
                                 checkCompletedTransaction(r);
                             }
-                           
+
+                            if (plugin.equalsIgnoreCase("featurebench")) {
+                                checkMeasuredRequests(r, val, unmeasuredWorkloads);
+                            }
+
                             if (argsLine.hasOption("json-histograms")) {
                                 String histogram_json = writeJSONHistograms(r);
                                 String fileName = argsLine.getOptionValue("json-histograms");
@@ -927,6 +933,10 @@ public class DBWorkload {
                                 checkCompletedTransaction(r);
                         }
 
+                        if (plugin.equalsIgnoreCase("featurebench")) {
+                            checkMeasuredRequests(r, executeRules == null ? null : workloads.get(workCount - 1).getString("workload"), unmeasuredWorkloads);
+                        }
+
                         if (argsLine.hasOption("json-histograms")) {
                             String histogram_json = writeJSONHistograms(r);
                             String fileName = argsLine.getOptionValue("json-histograms");
@@ -965,6 +975,11 @@ public class DBWorkload {
                         LOG.info("No cleanup phase mentioned in YAML, but flag provided in run! ");
                     }
                 }
+            }
+
+            if (!unmeasuredWorkloads.isEmpty()) {
+                LOG.error("ERROR: Zero measured requests in workload(s) {}. Their results were written but report latency -1 us and throughput 0; failing the run.", unmeasuredWorkloads);
+                System.exit(1);
             }
         }
     }
@@ -2078,5 +2093,20 @@ public class DBWorkload {
         LOG.error("ERROR: Zero completed transactions in Transaction Distribution Summary");
         System.exit(1);
        }
+    }
+
+    /**
+     * Completed Transactions count warmup and cool-down too, but latency and throughput only count requests that
+     * start and finish inside the measure window. A statement that outlives the window passes
+     * checkCompletedTransaction yet leaves zero measured requests, which is reported as latency -1 us.
+     */
+    private static void checkMeasuredRequests(Results r, String workloadName, List<String> unmeasuredWorkloads) {
+        if (r.getMeasuredRequests() > 0) {
+            return;
+        }
+        String name = workloadName == null ? "featurebench" : workloadName;
+        LOG.error("ERROR: Zero measured requests in workload {}: {} transaction(s) completed, but none started and finished inside the measure window. A single statement probably runs longer than warmup + time_secs.",
+            name, r.getSuccess().getSampleCount());
+        unmeasuredWorkloads.add(name);
     }
 }
