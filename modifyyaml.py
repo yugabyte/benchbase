@@ -152,9 +152,11 @@ def main():
                 doc["works"]["work"]["time_secs"] = value
             elif key == "url":
                 doc[key] = doc[key].replace("localhost", value)
+                # Replace only the sslmode value: other URL options can contain "disable", e.g.
+                # options=-c yb_disable_transactional_writes=on.
                 if "sslmode" in data:
-                    doc[key] = doc[key].replace("disable", "require") if data["sslmode"] else doc[key].replace(
-                        "require", "disable")
+                    doc[key] = doc[key].replace("sslmode=disable", "sslmode=require") if data["sslmode"] \
+                        else doc[key].replace("sslmode=require", "sslmode=disable")
                 if "load-balance" in data and data['load-balance'] == True:
                     doc[key] = doc[key] + "&load-balance=true"
                 # Handle optimalThreads load-balance logic
