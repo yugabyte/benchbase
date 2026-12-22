@@ -1,0 +1,104 @@
+# PR 40146 packed inserts: a multi-row INSERT ... RETURNING inserts row by row, the same
+# INSERT without RETURNING is packed. Flag on vs off: plain should gain, RETURNING should not move.
+type: YUGABYTE
+driver: com.yugabyte.Driver
+url: jdbc:yugabytedb://{{endpoint}}:5433/yugabyte?sslmode=require&ApplicationName=featurebench&reWriteBatchedInserts=true
+username: {{username}}
+password: {{password}}
+batchsize: 128
+isolation: TRANSACTION_REPEATABLE_READ
+loaderthreads: 4
+terminals: 1
+collect_pg_stat_statements: true
+use_dist_in_explain: true
+yaml_version: v1.0
+works:
+    work:
+        time_secs: 60
+        active_terminals: 1
+        rate: unlimited
+        warmup: 30
+microbenchmark:
+    class: com.oltpbenchmark.benchmarks.featurebench.customworkload.YBDefaultMicroBenchmark
+    properties:
+        setAutoCommit: true
+        create:
+            - DROP TABLE IF EXISTS pi1_plain;
+            - DROP TABLE IF EXISTS pi1_returning;
+            - CREATE TABLE pi1_plain (id bigint, g int, k int, c1 varchar(64), c2 varchar(64), PRIMARY KEY (id HASH));
+            - CREATE TABLE pi1_returning (id bigint, g int, k int, c1 varchar(64), c2 varchar(64), PRIMARY KEY (id HASH));
+        cleanup:
+            - DROP TABLE IF EXISTS pi1_plain;
+            - DROP TABLE IF EXISTS pi1_returning;
+        loadRules:
+            - table: pi1_plain
+              rows: 100000
+              columns:
+                  - name: id
+                    util: PrimaryIntGen
+                    params: [1, 100000]
+                  - name: g
+                    util: RandomNumber
+                    params: [1, 1000]
+                  - name: k
+                    util: RandomNumber
+                    params: [1, 1000000]
+                  - name: c1
+                    util: RandomAString
+                    params: [64, 64]
+                  - name: c2
+                    util: RandomAString
+                    params: [64, 64]
+            - table: pi1_returning
+              rows: 100000
+              columns:
+                  - name: id
+                    util: PrimaryIntGen
+                    params: [1, 100000]
+                  - name: g
+                    util: RandomNumber
+                    params: [1, 1000]
+                  - name: k
+                    util: RandomNumber
+                    params: [1, 1000000]
+                  - name: c1
+                    util: RandomAString
+                    params: [64, 64]
+                  - name: c2
+                    util: RandomAString
+                    params: [64, 64]
+        executeRules:
+            - workload: PI1_mvi_1000_rows
+              run:
+                  - name: PI1_mvi_1000_rows
+                    weight: 100
+                    queries:
+                        - query: INSERT INTO pi1_plain (id, g, k, c1, c2) VALUES [(?,?,?,?,?)][pattern_count]
+                          pattern_count: 1000
+                          bindings:
+                              - util: PrimaryIntGen
+                                params: [100001, 2000000000]
+                              - util: RandomNumber
+                                params: [1, 1000]
+                              - util: RandomNumber
+                                params: [1, 1000000]
+                              - util: RandomAString
+                                count: 2
+                                params: [64, 64]
+            - workload: PI1_mvi_1000_rows_returning
+              run:
+                  - name: PI1_mvi_1000_rows_returning
+                    weight: 100
+                    queries:
+                        - query: INSERT INTO pi1_returning (id, g, k, c1, c2) VALUES [(?,?,?,?,?)][pattern_count] RETURNING id
+                          pattern_count: 1000
+                          bindings:
+                              - util: PrimaryIntGen
+                                params: [100001, 2000000000]
+                              - util: RandomNumber
+                                params: [1, 1000]
+                              - util: RandomNumber
+                                params: [1, 1000000]
+                              - util: RandomAString
+                                count: 2
+                                params: [64, 64]

@@ -1,0 +1,67 @@
+# PR 40146 packed inserts: with yb_enable_upsert_mode on (set for the session in the URL), a
+# multi-row INSERT goes row by row. The table has no index, trigger or FK, so upsert mode applies.
+# Flag on vs off: should not move. PI1_mvi_1000_rows is the same INSERT without upsert mode.
+type: YUGABYTE
+driver: com.yugabyte.Driver
+url: jdbc:yugabytedb://{{endpoint}}:5433/yugabyte?sslmode=require&ApplicationName=featurebench&reWriteBatchedInserts=true&options=-c%20yb_enable_upsert_mode%3Don
+username: {{username}}
+password: {{password}}
+batchsize: 128
+isolation: TRANSACTION_REPEATABLE_READ
+loaderthreads: 4
+terminals: 1
+collect_pg_stat_statements: true
+use_dist_in_explain: true
+yaml_version: v1.0
+works:
+    work:
+        time_secs: 60
+        active_terminals: 1
+        rate: unlimited
+        warmup: 30
+microbenchmark:
+    class: com.oltpbenchmark.benchmarks.featurebench.customworkload.YBDefaultMicroBenchmark
+    properties:
+        setAutoCommit: true
+        create:
+            - DROP TABLE IF EXISTS pi6_upsert;
+            - CREATE TABLE pi6_upsert (id bigint, g int, k int, c1 varchar(64), c2 varchar(64), PRIMARY KEY (id HASH));
+        cleanup:
+            - DROP TABLE IF EXISTS pi6_upsert;
+        loadRules:
+            - table: pi6_upsert
+              rows: 100000
+              columns:
+                  - name: id
+                    util: PrimaryIntGen
+                    params: [1, 100000]
+                  - name: g
+                    util: RandomNumber
+                    params: [1, 1000]
+                  - name: k
+                    util: RandomNumber
+                    params: [1, 1000000]
+                  - name: c1
+                    util: RandomAString
+                    params: [64, 64]
+                  - name: c2
+                    util: RandomAString
+                    params: [64, 64]
+        executeRules:
+            - workload: PI6_mvi_1000_rows_upsert_mode
+              run:
+                  - name: PI6_mvi_1000_rows_upsert_mode
+                    weight: 100
+                    queries:
+                        - query: INSERT INTO pi6_upsert (id, g, k, c1, c2) VALUES [(?,?,?,?,?)][pattern_count]
+                          pattern_count: 1000
+                          bindings:
+                              - util: PrimaryIntGen
+                                params: [100001, 2000000000]
+                              - util: RandomNumber
+                                params: [1, 1000]
+                              - util: RandomNumber
+                                params: [1, 1000000]
+                              - util: RandomAString
+                                count: 2
+                                params: [64, 64]

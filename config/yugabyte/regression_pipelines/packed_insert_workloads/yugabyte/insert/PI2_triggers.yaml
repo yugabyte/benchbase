@@ -1,0 +1,189 @@
+# PR 40146 packed inserts: a BEFORE ROW INSERT trigger makes the INSERT go row by row; a BEFORE
+# STATEMENT or AFTER ROW trigger does not. Flag on vs off: only before_row should not move.
+type: YUGABYTE
+driver: com.yugabyte.Driver
+url: jdbc:yugabytedb://{{endpoint}}:5433/yugabyte?sslmode=require&ApplicationName=featurebench&reWriteBatchedInserts=true
+username: {{username}}
+password: {{password}}
+batchsize: 128
+isolation: TRANSACTION_REPEATABLE_READ
+loaderthreads: 4
+terminals: 1
+collect_pg_stat_statements: true
+use_dist_in_explain: true
+yaml_version: v1.0
+works:
+    work:
+        time_secs: 60
+        active_terminals: 1
+        rate: unlimited
+        warmup: 30
+microbenchmark:
+    class: com.oltpbenchmark.benchmarks.featurebench.customworkload.YBDefaultMicroBenchmark
+    properties:
+        setAutoCommit: true
+        create:
+            - DROP TABLE IF EXISTS pi2_no_trigger;
+            - DROP TABLE IF EXISTS pi2_before_row;
+            - DROP TABLE IF EXISTS pi2_before_stmt;
+            - DROP TABLE IF EXISTS pi2_after_row;
+            - DROP FUNCTION IF EXISTS pi2_bump_k() CASCADE;
+            - DROP FUNCTION IF EXISTS pi2_noop() CASCADE;
+            - CREATE TABLE pi2_no_trigger (id bigint, g int, k int, c1 varchar(64), c2 varchar(64), PRIMARY KEY (id HASH));
+            - CREATE TABLE pi2_before_row (id bigint, g int, k int, c1 varchar(64), c2 varchar(64), PRIMARY KEY (id HASH));
+            - CREATE TABLE pi2_before_stmt (id bigint, g int, k int, c1 varchar(64), c2 varchar(64), PRIMARY KEY (id HASH));
+            - CREATE TABLE pi2_after_row (id bigint, g int, k int, c1 varchar(64), c2 varchar(64), PRIMARY KEY (id HASH));
+            - CREATE FUNCTION pi2_bump_k() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN NEW.k = NEW.k + 1; RETURN NEW; END $$;
+            - CREATE FUNCTION pi2_noop() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RETURN NULL; END $$;
+            - CREATE TRIGGER pi2_before_row_trg BEFORE INSERT ON pi2_before_row FOR EACH ROW EXECUTE FUNCTION pi2_bump_k();
+            - CREATE TRIGGER pi2_before_stmt_trg BEFORE INSERT ON pi2_before_stmt FOR EACH STATEMENT EXECUTE FUNCTION pi2_noop();
+            - CREATE TRIGGER pi2_after_row_trg AFTER INSERT ON pi2_after_row FOR EACH ROW EXECUTE FUNCTION pi2_noop();
+        cleanup:
+            - DROP TABLE IF EXISTS pi2_no_trigger;
+            - DROP TABLE IF EXISTS pi2_before_row;
+            - DROP TABLE IF EXISTS pi2_before_stmt;
+            - DROP TABLE IF EXISTS pi2_after_row;
+            - DROP FUNCTION IF EXISTS pi2_bump_k() CASCADE;
+            - DROP FUNCTION IF EXISTS pi2_noop() CASCADE;
+        loadRules:
+            - table: pi2_no_trigger
+              rows: 100000
+              columns:
+                  - name: id
+                    util: PrimaryIntGen
+                    params: [1, 100000]
+                  - name: g
+                    util: RandomNumber
+                    params: [1, 1000]
+                  - name: k
+                    util: RandomNumber
+                    params: [1, 1000000]
+                  - name: c1
+                    util: RandomAString
+                    params: [64, 64]
+                  - name: c2
+                    util: RandomAString
+                    params: [64, 64]
+            - table: pi2_before_row
+              rows: 100000
+              columns:
+                  - name: id
+                    util: PrimaryIntGen
+                    params: [1, 100000]
+                  - name: g
+                    util: RandomNumber
+                    params: [1, 1000]
+                  - name: k
+                    util: RandomNumber
+                    params: [1, 1000000]
+                  - name: c1
+                    util: RandomAString
+                    params: [64, 64]
+                  - name: c2
+                    util: RandomAString
+                    params: [64, 64]
+            - table: pi2_before_stmt
+              rows: 100000
+              columns:
+                  - name: id
+                    util: PrimaryIntGen
+                    params: [1, 100000]
+                  - name: g
+                    util: RandomNumber
+                    params: [1, 1000]
+                  - name: k
+                    util: RandomNumber
+                    params: [1, 1000000]
+                  - name: c1
+                    util: RandomAString
+                    params: [64, 64]
+                  - name: c2
+                    util: RandomAString
+                    params: [64, 64]
+            - table: pi2_after_row
+              rows: 100000
+              columns:
+                  - name: id
+                    util: PrimaryIntGen
+                    params: [1, 100000]
+                  - name: g
+                    util: RandomNumber
+                    params: [1, 1000]
+                  - name: k
+                    util: RandomNumber
+                    params: [1, 1000000]
+                  - name: c1
+                    util: RandomAString
+                    params: [64, 64]
+                  - name: c2
+                    util: RandomAString
+                    params: [64, 64]
+        executeRules:
+            - workload: PI2_mvi_1000_rows_no_trigger
+              run:
+                  - name: PI2_mvi_1000_rows_no_trigger
+                    weight: 100
+                    queries:
+                        - query: INSERT INTO pi2_no_trigger (id, g, k, c1, c2) VALUES [(?,?,?,?,?)][pattern_count]
+                          pattern_count: 1000
+                          bindings:
+                              - util: PrimaryIntGen
+                                params: [100001, 2000000000]
+                              - util: RandomNumber
+                                params: [1, 1000]
+                              - util: RandomNumber
+                                params: [1, 1000000]
+                              - util: RandomAString
+                                count: 2
+                                params: [64, 64]
+            - workload: PI2_mvi_1000_rows_before_row_trigger
+              run:
+                  - name: PI2_mvi_1000_rows_before_row_trigger
+                    weight: 100
+                    queries:
+                        - query: INSERT INTO pi2_before_row (id, g, k, c1, c2) VALUES [(?,?,?,?,?)][pattern_count]
+                          pattern_count: 1000
+                          bindings:
+                              - util: PrimaryIntGen
+                                params: [100001, 2000000000]
+                              - util: RandomNumber
+                                params: [1, 1000]
+                              - util: RandomNumber
+                                params: [1, 1000000]
+                              - util: RandomAString
+                                count: 2
+                                params: [64, 64]
+            - workload: PI2_mvi_1000_rows_before_statement_trigger
+              run:
+                  - name: PI2_mvi_1000_rows_before_statement_trigger
+                    weight: 100
+                    queries:
+                        - query: INSERT INTO pi2_before_stmt (id, g, k, c1, c2) VALUES [(?,?,?,?,?)][pattern_count]
+                          pattern_count: 1000
+                          bindings:
+                              - util: PrimaryIntGen
+                                params: [100001, 2000000000]
+                              - util: RandomNumber
+                                params: [1, 1000]
+                              - util: RandomNumber
+                                params: [1, 1000000]
+                              - util: RandomAString
+                                count: 2
+                                params: [64, 64]
+            - workload: PI2_mvi_1000_rows_after_row_trigger
+              run:
+                  - name: PI2_mvi_1000_rows_after_row_trigger
+                    weight: 100
+                    queries:
+                        - query: INSERT INTO pi2_after_row (id, g, k, c1, c2) VALUES [(?,?,?,?,?)][pattern_count]
+                          pattern_count: 1000
+                          bindings:
+                              - util: PrimaryIntGen
+                                params: [100001, 2000000000]
+                              - util: RandomNumber
+                                params: [1, 1000]
+                              - util: RandomNumber
+                                params: [1, 1000000]
+                              - util: RandomAString
+                                count: 2
+                                params: [64, 64]

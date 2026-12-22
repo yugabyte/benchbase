@@ -1,0 +1,131 @@
+# PR 40146 packed inserts: PL/pgSQL calls that run 10 INSERTs of 100 rows. savepoint wraps each in
+# BEGIN ... EXCEPTION, which sends pending rows at every subtransaction. repeated_key adds a row
+# repeating the first key, so every block fails with unique_violation and is caught.
+# Flag on vs off: none should get slower.
+type: YUGABYTE
+driver: com.yugabyte.Driver
+url: jdbc:yugabytedb://{{endpoint}}:5433/yugabyte?sslmode=require&ApplicationName=featurebench&reWriteBatchedInserts=true
+username: {{username}}
+password: {{password}}
+batchsize: 128
+isolation: TRANSACTION_REPEATABLE_READ
+loaderthreads: 4
+terminals: 1
+collect_pg_stat_statements: true
+use_dist_in_explain: true
+# EXPLAIN ANALYZE would run each function, and its dist retry again with the same key.
+disable_explain: true
+yaml_version: v1.0
+works:
+    work:
+        time_secs: 60
+        active_terminals: 1
+        rate: unlimited
+        warmup: 30
+microbenchmark:
+    class: com.oltpbenchmark.benchmarks.featurebench.customworkload.YBDefaultMicroBenchmark
+    properties:
+        setAutoCommit: true
+        create:
+            - DROP TABLE IF EXISTS pi5_plain;
+            - DROP TABLE IF EXISTS pi5_savepoint;
+            - DROP TABLE IF EXISTS pi5_repeated_key;
+            - DROP FUNCTION IF EXISTS pi5_insert_plain(bigint);
+            - DROP FUNCTION IF EXISTS pi5_insert_savepoint(bigint);
+            - DROP FUNCTION IF EXISTS pi5_insert_repeated_key(bigint);
+            - CREATE TABLE pi5_plain (id bigint, g int, k int, c1 varchar(64), c2 varchar(64), PRIMARY KEY (id HASH));
+            - CREATE TABLE pi5_savepoint (id bigint, g int, k int, c1 varchar(64), c2 varchar(64), PRIMARY KEY (id HASH));
+            - CREATE TABLE pi5_repeated_key (id bigint, g int, k int, c1 varchar(64), c2 varchar(64), PRIMARY KEY (id HASH));
+            - CREATE FUNCTION pi5_insert_plain(base bigint) RETURNS int LANGUAGE plpgsql AS $$ BEGIN FOR j IN 0..9 LOOP INSERT INTO pi5_plain (id, g, k, c1, c2) SELECT base * 1000 + j * 100 + i, j, i, md5(i::text), md5(j::text) FROM generate_series(1, 100) i; END LOOP; RETURN 10; END $$;
+            - CREATE FUNCTION pi5_insert_savepoint(base bigint) RETURNS int LANGUAGE plpgsql AS $$ DECLARE n int = 0; BEGIN FOR j IN 0..9 LOOP BEGIN INSERT INTO pi5_savepoint (id, g, k, c1, c2) SELECT base * 1000 + j * 100 + i, j, i, md5(i::text), md5(j::text) FROM generate_series(1, 100) i; n = n + 1; EXCEPTION WHEN unique_violation THEN NULL; END; END LOOP; RETURN n; END $$;
+            - CREATE FUNCTION pi5_insert_repeated_key(base bigint) RETURNS int LANGUAGE plpgsql AS $$ DECLARE n int = 0; BEGIN FOR j IN 0..9 LOOP BEGIN INSERT INTO pi5_repeated_key (id, g, k, c1, c2) SELECT base * 1000 + j * 100 + i, j, i, md5(i::text), md5(j::text) FROM generate_series(1, 100) i UNION ALL SELECT base * 1000 + j * 100 + 1, j, 0, 'x', 'x'; EXCEPTION WHEN unique_violation THEN n = n + 1; END; END LOOP; RETURN n; END $$;
+        cleanup:
+            - DROP TABLE IF EXISTS pi5_plain;
+            - DROP TABLE IF EXISTS pi5_savepoint;
+            - DROP TABLE IF EXISTS pi5_repeated_key;
+            - DROP FUNCTION IF EXISTS pi5_insert_plain(bigint);
+            - DROP FUNCTION IF EXISTS pi5_insert_savepoint(bigint);
+            - DROP FUNCTION IF EXISTS pi5_insert_repeated_key(bigint);
+        loadRules:
+            - table: pi5_plain
+              rows: 100000
+              columns:
+                  - name: id
+                    util: PrimaryIntGen
+                    params: [1, 100000]
+                  - name: g
+                    util: RandomNumber
+                    params: [1, 1000]
+                  - name: k
+                    util: RandomNumber
+                    params: [1, 1000000]
+                  - name: c1
+                    util: RandomAString
+                    params: [64, 64]
+                  - name: c2
+                    util: RandomAString
+                    params: [64, 64]
+            - table: pi5_savepoint
+              rows: 100000
+              columns:
+                  - name: id
+                    util: PrimaryIntGen
+                    params: [1, 100000]
+                  - name: g
+                    util: RandomNumber
+                    params: [1, 1000]
+                  - name: k
+                    util: RandomNumber
+                    params: [1, 1000000]
+                  - name: c1
+                    util: RandomAString
+                    params: [64, 64]
+                  - name: c2
+                    util: RandomAString
+                    params: [64, 64]
+            - table: pi5_repeated_key
+              rows: 100000
+              columns:
+                  - name: id
+                    util: PrimaryIntGen
+                    params: [1, 100000]
+                  - name: g
+                    util: RandomNumber
+                    params: [1, 1000]
+                  - name: k
+                    util: RandomNumber
+                    params: [1, 1000000]
+                  - name: c1
+                    util: RandomAString
+                    params: [64, 64]
+                  - name: c2
+                    util: RandomAString
+                    params: [64, 64]
+        executeRules:
+            - workload: PI5_10x100_rows_plain
+              run:
+                  - name: PI5_10x100_rows_plain
+                    weight: 100
+                    queries:
+                        - query: SELECT pi5_insert_plain(?::bigint)
+                          bindings:
+                              - util: PrimaryIntGen
+                                params: [1000, 2000000]
+            - workload: PI5_10x100_rows_savepoint_per_insert
+              run:
+                  - name: PI5_10x100_rows_savepoint_per_insert
+                    weight: 100
+                    queries:
+                        - query: SELECT pi5_insert_savepoint(?::bigint)
+                          bindings:
+                              - util: PrimaryIntGen
+                                params: [1000, 2000000]
+            - workload: PI5_10x100_rows_repeated_key_error
+              run:
+                  - name: PI5_10x100_rows_repeated_key_error
+                    weight: 100
+                    queries:
+                        - query: SELECT pi5_insert_repeated_key(?::bigint)
+                          bindings:
+                              - util: PrimaryIntGen
+                                params: [1000, 2000000]

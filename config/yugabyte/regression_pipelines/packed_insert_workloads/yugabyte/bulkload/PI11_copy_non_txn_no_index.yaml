@@ -1,0 +1,30 @@
+# PR 40146 packed inserts: non-transactional COPY (yb_disable_transactional_writes on, set in the
+# URL) into a table without secondary indexes is packed. Flag on vs off: should gain.
+type: YUGABYTE
+driver: com.yugabyte.Driver
+url: jdbc:yugabytedb://{{endpoint}}:5433/yugabyte?sslmode=require&ApplicationName=featurebench&reWriteBatchedInserts=true&options=-c%20yb_disable_transactional_writes%3Don
+username: {{username}}
+password: {{password}}
+batchsize: 128
+isolation: TRANSACTION_REPEATABLE_READ
+collect_pg_stat_statements: false
+loaderthreads: 1
+terminals: 1
+yaml_version: v1.2
+works:
+    work:
+        rate: unlimited
+        serial: true
+
+microbenchmark:
+    class: com.oltpbenchmark.benchmarks.featurebench.customworkload.bulkload.Goal1
+    properties:
+        setAutoCommit: true
+        workload: PI11_copy_non_txn_no_index
+        tableName: pi_orders
+        columns: 15
+        rows: 3000000
+        indexes: 0
+        filePath: bulkload/goal1_2/orders.csv
+        stringLength: 32
+        recreateCsvIfExists: false

@@ -1,0 +1,113 @@
+# PR 40146 packed inserts: INSERT ... SELECT of 10k rows, packed and sent in chunks. From another
+# table it should gain. From the same table, each read of the table first sends the pending
+# rows, so chunks get small: watch that it does not get slower than with the flag off.
+type: YUGABYTE
+driver: com.yugabyte.Driver
+url: jdbc:yugabytedb://{{endpoint}}:5433/yugabyte?sslmode=require&ApplicationName=featurebench&reWriteBatchedInserts=true
+username: {{username}}
+password: {{password}}
+batchsize: 128
+isolation: TRANSACTION_REPEATABLE_READ
+loaderthreads: 4
+terminals: 1
+collect_pg_stat_statements: true
+use_dist_in_explain: true
+yaml_version: v1.0
+works:
+    work:
+        time_secs: 60
+        active_terminals: 1
+        rate: unlimited
+        warmup: 30
+microbenchmark:
+    class: com.oltpbenchmark.benchmarks.featurebench.customworkload.YBDefaultMicroBenchmark
+    properties:
+        setAutoCommit: true
+        create:
+            - DROP TABLE IF EXISTS pi4_src;
+            - DROP TABLE IF EXISTS pi4_dst;
+            - DROP TABLE IF EXISTS pi4_self;
+            - CREATE TABLE pi4_src (id bigint, g int, k int, c1 varchar(64), c2 varchar(64), PRIMARY KEY (id HASH));
+            - CREATE TABLE pi4_dst (id bigint, g int, k int, c1 varchar(64), c2 varchar(64), PRIMARY KEY (id HASH));
+            - CREATE TABLE pi4_self (id bigint, g int, k int, c1 varchar(64), c2 varchar(64), PRIMARY KEY (id HASH));
+            - CREATE INDEX pi4_src_g ON pi4_src (g ASC, id ASC);
+            - CREATE INDEX pi4_dst_g ON pi4_dst (g ASC, id ASC);
+            - CREATE INDEX pi4_self_g ON pi4_self (g ASC, id ASC);
+        cleanup:
+            - DROP TABLE IF EXISTS pi4_src;
+            - DROP TABLE IF EXISTS pi4_dst;
+            - DROP TABLE IF EXISTS pi4_self;
+        loadRules:
+            - table: pi4_src
+              rows: 100000
+              columns:
+                  - name: id
+                    util: PrimaryIntGen
+                    params: [1, 100000]
+                  - name: g
+                    util: RandomNumber
+                    params: [0, 0]
+                  - name: k
+                    util: RandomNumber
+                    params: [1, 1000000]
+                  - name: c1
+                    util: RandomAString
+                    params: [64, 64]
+                  - name: c2
+                    util: RandomAString
+                    params: [64, 64]
+            - table: pi4_dst
+              rows: 100000
+              columns:
+                  - name: id
+                    util: PrimaryIntGen
+                    params: [1, 100000]
+                  - name: g
+                    util: RandomNumber
+                    params: [0, 0]
+                  - name: k
+                    util: RandomNumber
+                    params: [1, 1000000]
+                  - name: c1
+                    util: RandomAString
+                    params: [64, 64]
+                  - name: c2
+                    util: RandomAString
+                    params: [64, 64]
+            - table: pi4_self
+              rows: 100000
+              columns:
+                  - name: id
+                    util: PrimaryIntGen
+                    params: [1, 100000]
+                  - name: g
+                    util: RandomNumber
+                    params: [0, 0]
+                  - name: k
+                    util: RandomNumber
+                    params: [1, 1000000]
+                  - name: c1
+                    util: RandomAString
+                    params: [64, 64]
+                  - name: c2
+                    util: RandomAString
+                    params: [64, 64]
+        executeRules:
+            - workload: PI4_insert_select_10k_rows_other_table
+              run:
+                  - name: PI4_insert_select_10k_rows_other_table
+                    weight: 100
+                    queries:
+                        - query: /*+ IndexScan(s pi4_src_g) */ INSERT INTO pi4_dst (id, g, k, c1, c2) SELECT b.base * 1000000 + s.id, b.base::int, s.k, s.c1, s.c2 FROM (SELECT ?::bigint AS base) b, pi4_src s WHERE s.g = 0 AND s.id <= 10000
+                          bindings:
+                              - util: PrimaryIntGen
+                                params: [1, 2000000]
+            - workload: PI4_insert_select_10k_rows_same_table
+              run:
+                  - name: PI4_insert_select_10k_rows_same_table
+                    weight: 100
+                    queries:
+                        - query: /*+ IndexScan(s pi4_self_g) */ INSERT INTO pi4_self (id, g, k, c1, c2) SELECT b.base * 1000000 + s.id, b.base::int, s.k, s.c1, s.c2 FROM (SELECT ?::bigint AS base) b, pi4_self s WHERE s.g = 0 AND s.id <= 10000
+                          bindings:
+                              - util: PrimaryIntGen
+                                params: [1, 2000000]
