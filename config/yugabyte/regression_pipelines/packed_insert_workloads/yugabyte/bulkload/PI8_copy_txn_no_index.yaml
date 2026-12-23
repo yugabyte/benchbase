@@ -27,3 +27,6 @@ microbenchmark:
         filePath: bulkload/goal1_2/orders.csv
         stringLength: 32
         recreateCsvIfExists: false
+        # 3 tablets of 1M ids each; the CSV holds ids 0..2999999 in order.
+        tableOptions: SPLIT AT VALUES ((1000000), (2000000))
+        indexOptions: SPLIT INTO 3 TABLETS

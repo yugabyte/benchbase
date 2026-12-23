@@ -25,8 +25,8 @@ microbenchmark:
         create:
             - DROP TABLE IF EXISTS pi1_plain;
             - DROP TABLE IF EXISTS pi1_returning;
-            - CREATE TABLE pi1_plain (id bigint, g int, k int, c1 varchar(64), c2 varchar(64), PRIMARY KEY (id HASH));
-            - CREATE TABLE pi1_returning (id bigint, g int, k int, c1 varchar(64), c2 varchar(64), PRIMARY KEY (id HASH));
+            - CREATE TABLE pi1_plain (id bigint, g int, k int, c1 varchar(64), c2 varchar(64), PRIMARY KEY (id HASH)) SPLIT INTO 3 TABLETS;
+            - CREATE TABLE pi1_returning (id bigint, g int, k int, c1 varchar(64), c2 varchar(64), PRIMARY KEY (id HASH)) SPLIT INTO 3 TABLETS;
         cleanup:
             - DROP TABLE IF EXISTS pi1_plain;
             - DROP TABLE IF EXISTS pi1_returning;

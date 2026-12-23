@@ -27,12 +27,12 @@ microbenchmark:
             - DROP TABLE IF EXISTS pi4_src;
             - DROP TABLE IF EXISTS pi4_dst;
             - DROP TABLE IF EXISTS pi4_self;
-            - CREATE TABLE pi4_src (id bigint, g int, k int, c1 varchar(64), c2 varchar(64), PRIMARY KEY (id HASH));
-            - CREATE TABLE pi4_dst (id bigint, g int, k int, c1 varchar(64), c2 varchar(64), PRIMARY KEY (id HASH));
-            - CREATE TABLE pi4_self (id bigint, g int, k int, c1 varchar(64), c2 varchar(64), PRIMARY KEY (id HASH));
-            - CREATE INDEX pi4_src_g ON pi4_src (g ASC, id ASC);
-            - CREATE INDEX pi4_dst_g ON pi4_dst (g ASC, id ASC);
-            - CREATE INDEX pi4_self_g ON pi4_self (g ASC, id ASC);
+            - CREATE TABLE pi4_src (id bigint, g int, k int, c1 varchar(64), c2 varchar(64), PRIMARY KEY (id HASH)) SPLIT INTO 3 TABLETS;
+            - CREATE TABLE pi4_dst (id bigint, g int, k int, c1 varchar(64), c2 varchar(64), PRIMARY KEY (id HASH)) SPLIT INTO 3 TABLETS;
+            - CREATE TABLE pi4_self (id bigint, g int, k int, c1 varchar(64), c2 varchar(64), PRIMARY KEY (id HASH)) SPLIT INTO 3 TABLETS;
+            - CREATE INDEX pi4_src_g ON pi4_src (g HASH, id ASC) SPLIT INTO 3 TABLETS;
+            - CREATE INDEX pi4_dst_g ON pi4_dst (g HASH, id ASC) SPLIT INTO 3 TABLETS;
+            - CREATE INDEX pi4_self_g ON pi4_self (g HASH, id ASC) SPLIT INTO 3 TABLETS;
         cleanup:
             - DROP TABLE IF EXISTS pi4_src;
             - DROP TABLE IF EXISTS pi4_dst;

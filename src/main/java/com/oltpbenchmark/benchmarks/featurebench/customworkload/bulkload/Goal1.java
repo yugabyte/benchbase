@@ -23,6 +23,8 @@ public class Goal1 extends YBMicroBenchmark {
     int stringLength;
 
     boolean recreateCsvIfExists;
+    String tableOptions;
+    String indexOptions;
 
     public Goal1(HierarchicalConfiguration<ImmutableNode> config) {
         super(config);
@@ -35,6 +37,8 @@ public class Goal1 extends YBMicroBenchmark {
         this.filePath = config.getString("/filePath");
         this.stringLength = config.getInt("/stringLength");
         this.recreateCsvIfExists = config.getBoolean("/recreateCsvIfExists", true);
+        this.tableOptions = config.getString("/tableOptions", "");
+        this.indexOptions = config.getString("/indexOptions", "");
     }
 
     public void create(Connection conn) throws SQLException {
@@ -62,8 +66,8 @@ public class Goal1 extends YBMicroBenchmark {
 
     public void createTableAndIndexes(Connection conn) {
 
-        BulkloadUtils.createTable(conn, this.tableName, this.numOfColumns);
-        BulkloadUtils.createIndexes(conn, this.indexCount, this.tableName);
+        BulkloadUtils.createTable(conn, this.tableName, this.numOfColumns, this.tableOptions);
+        BulkloadUtils.createIndexes(conn, this.indexCount, this.tableName, this.indexOptions);
 
     }
 

@@ -29,10 +29,10 @@ microbenchmark:
             - DROP TABLE IF EXISTS pi2_after_row;
             - DROP FUNCTION IF EXISTS pi2_bump_k() CASCADE;
             - DROP FUNCTION IF EXISTS pi2_noop() CASCADE;
-            - CREATE TABLE pi2_no_trigger (id bigint, g int, k int, c1 varchar(64), c2 varchar(64), PRIMARY KEY (id HASH));
-            - CREATE TABLE pi2_before_row (id bigint, g int, k int, c1 varchar(64), c2 varchar(64), PRIMARY KEY (id HASH));
-            - CREATE TABLE pi2_before_stmt (id bigint, g int, k int, c1 varchar(64), c2 varchar(64), PRIMARY KEY (id HASH));
-            - CREATE TABLE pi2_after_row (id bigint, g int, k int, c1 varchar(64), c2 varchar(64), PRIMARY KEY (id HASH));
+            - CREATE TABLE pi2_no_trigger (id bigint, g int, k int, c1 varchar(64), c2 varchar(64), PRIMARY KEY (id HASH)) SPLIT INTO 3 TABLETS;
+            - CREATE TABLE pi2_before_row (id bigint, g int, k int, c1 varchar(64), c2 varchar(64), PRIMARY KEY (id HASH)) SPLIT INTO 3 TABLETS;
+            - CREATE TABLE pi2_before_stmt (id bigint, g int, k int, c1 varchar(64), c2 varchar(64), PRIMARY KEY (id HASH)) SPLIT INTO 3 TABLETS;
+            - CREATE TABLE pi2_after_row (id bigint, g int, k int, c1 varchar(64), c2 varchar(64), PRIMARY KEY (id HASH)) SPLIT INTO 3 TABLETS;
             - CREATE FUNCTION pi2_bump_k() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN NEW.k = NEW.k + 1; RETURN NEW; END $$;
             - CREATE FUNCTION pi2_noop() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RETURN NULL; END $$;
             - CREATE TRIGGER pi2_before_row_trg BEFORE INSERT ON pi2_before_row FOR EACH ROW EXECUTE FUNCTION pi2_bump_k();

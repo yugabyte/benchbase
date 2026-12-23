@@ -33,9 +33,9 @@ microbenchmark:
             - DROP FUNCTION IF EXISTS pi5_insert_plain(bigint);
             - DROP FUNCTION IF EXISTS pi5_insert_savepoint(bigint);
             - DROP FUNCTION IF EXISTS pi5_insert_repeated_key(bigint);
-            - CREATE TABLE pi5_plain (id bigint, g int, k int, c1 varchar(64), c2 varchar(64), PRIMARY KEY (id HASH));
-            - CREATE TABLE pi5_savepoint (id bigint, g int, k int, c1 varchar(64), c2 varchar(64), PRIMARY KEY (id HASH));
-            - CREATE TABLE pi5_repeated_key (id bigint, g int, k int, c1 varchar(64), c2 varchar(64), PRIMARY KEY (id HASH));
+            - CREATE TABLE pi5_plain (id bigint, g int, k int, c1 varchar(64), c2 varchar(64), PRIMARY KEY (id HASH)) SPLIT INTO 3 TABLETS;
+            - CREATE TABLE pi5_savepoint (id bigint, g int, k int, c1 varchar(64), c2 varchar(64), PRIMARY KEY (id HASH)) SPLIT INTO 3 TABLETS;
+            - CREATE TABLE pi5_repeated_key (id bigint, g int, k int, c1 varchar(64), c2 varchar(64), PRIMARY KEY (id HASH)) SPLIT INTO 3 TABLETS;
             - CREATE FUNCTION pi5_insert_plain(base bigint) RETURNS int LANGUAGE plpgsql AS $$ BEGIN FOR j IN 0..9 LOOP INSERT INTO pi5_plain (id, g, k, c1, c2) SELECT base * 1000 + j * 100 + i, j, i, md5(i::text), md5(j::text) FROM generate_series(1, 100) i; END LOOP; RETURN 10; END $$;
             - CREATE FUNCTION pi5_insert_savepoint(base bigint) RETURNS int LANGUAGE plpgsql AS $$ DECLARE n int = 0; BEGIN FOR j IN 0..9 LOOP BEGIN INSERT INTO pi5_savepoint (id, g, k, c1, c2) SELECT base * 1000 + j * 100 + i, j, i, md5(i::text), md5(j::text) FROM generate_series(1, 100) i; n = n + 1; EXCEPTION WHEN unique_violation THEN NULL; END; END LOOP; RETURN n; END $$;
             - CREATE FUNCTION pi5_insert_repeated_key(base bigint) RETURNS int LANGUAGE plpgsql AS $$ DECLARE n int = 0; BEGIN FOR j IN 0..9 LOOP BEGIN INSERT INTO pi5_repeated_key (id, g, k, c1, c2) SELECT base * 1000 + j * 100 + i, j, i, md5(i::text), md5(j::text) FROM generate_series(1, 100) i UNION ALL SELECT base * 1000 + j * 100 + 1, j, 0, 'x', 'x'; EXCEPTION WHEN unique_violation THEN n = n + 1; END; END LOOP; RETURN n; END $$;

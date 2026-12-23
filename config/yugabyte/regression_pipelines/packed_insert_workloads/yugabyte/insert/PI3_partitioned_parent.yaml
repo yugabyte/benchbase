@@ -25,12 +25,12 @@ microbenchmark:
         create:
             - DROP TABLE IF EXISTS pi3_plain;
             - DROP TABLE IF EXISTS pi3_parent;
-            - CREATE TABLE pi3_plain (id bigint, g int, k int, c1 varchar(64), c2 varchar(64), PRIMARY KEY (id HASH));
+            - CREATE TABLE pi3_plain (id bigint, g int, k int, c1 varchar(64), c2 varchar(64), PRIMARY KEY (id HASH)) SPLIT INTO 3 TABLETS;
             - CREATE TABLE pi3_parent (id bigint, g int, k int, c1 varchar(64), c2 varchar(64), PRIMARY KEY (id)) PARTITION BY HASH (id);
-            - CREATE TABLE pi3_part_0 PARTITION OF pi3_parent FOR VALUES WITH (MODULUS 4, REMAINDER 0);
-            - CREATE TABLE pi3_part_1 PARTITION OF pi3_parent FOR VALUES WITH (MODULUS 4, REMAINDER 1);
-            - CREATE TABLE pi3_part_2 PARTITION OF pi3_parent FOR VALUES WITH (MODULUS 4, REMAINDER 2);
-            - CREATE TABLE pi3_part_3 PARTITION OF pi3_parent FOR VALUES WITH (MODULUS 4, REMAINDER 3);
+            - CREATE TABLE pi3_part_0 PARTITION OF pi3_parent FOR VALUES WITH (MODULUS 4, REMAINDER 0) SPLIT INTO 3 TABLETS;
+            - CREATE TABLE pi3_part_1 PARTITION OF pi3_parent FOR VALUES WITH (MODULUS 4, REMAINDER 1) SPLIT INTO 3 TABLETS;
+            - CREATE TABLE pi3_part_2 PARTITION OF pi3_parent FOR VALUES WITH (MODULUS 4, REMAINDER 2) SPLIT INTO 3 TABLETS;
+            - CREATE TABLE pi3_part_3 PARTITION OF pi3_parent FOR VALUES WITH (MODULUS 4, REMAINDER 3) SPLIT INTO 3 TABLETS;
         cleanup:
             - DROP TABLE IF EXISTS pi3_plain;
             - DROP TABLE IF EXISTS pi3_parent;

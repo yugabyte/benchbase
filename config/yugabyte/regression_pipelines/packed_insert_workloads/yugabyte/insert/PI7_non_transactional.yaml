@@ -26,9 +26,9 @@ microbenchmark:
         create:
             - DROP TABLE IF EXISTS pi7_no_index;
             - DROP TABLE IF EXISTS pi7_one_index;
-            - CREATE TABLE pi7_no_index (id bigint, g int, k int, c1 varchar(64), c2 varchar(64), PRIMARY KEY (id HASH));
-            - CREATE TABLE pi7_one_index (id bigint, g int, k int, c1 varchar(64), c2 varchar(64), PRIMARY KEY (id HASH));
-            - CREATE INDEX pi7_one_index_k ON pi7_one_index (k);
+            - CREATE TABLE pi7_no_index (id bigint, g int, k int, c1 varchar(64), c2 varchar(64), PRIMARY KEY (id HASH)) SPLIT INTO 3 TABLETS;
+            - CREATE TABLE pi7_one_index (id bigint, g int, k int, c1 varchar(64), c2 varchar(64), PRIMARY KEY (id HASH)) SPLIT INTO 3 TABLETS;
+            - CREATE INDEX pi7_one_index_k ON pi7_one_index (k) SPLIT INTO 3 TABLETS;
         cleanup:
             - DROP TABLE IF EXISTS pi7_no_index;
             - DROP TABLE IF EXISTS pi7_one_index;

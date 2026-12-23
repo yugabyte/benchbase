@@ -42,6 +42,12 @@ public class BulkloadUtils {
     }
 
     public static void createTable(Connection conn, String tableName, int numOfColumns) {
+        createTable(conn, tableName, numOfColumns, "");
+    }
+
+    // tableOptions is appended to CREATE TABLE, e.g. "SPLIT AT VALUES ((1000000), (2000000))".
+    public static void createTable(Connection conn, String tableName, int numOfColumns,
+                                   String tableOptions) {
         StringBuilder createStmt = new StringBuilder();
         createStmt.append(String.format("CREATE TABLE %s (id INT, ", tableName));
         for (int i = 1; i <= numOfColumns; i++) {
@@ -49,10 +55,14 @@ public class BulkloadUtils {
         }
         try {
             if (conn.getMetaData().getUserName().equalsIgnoreCase("yugabyte")) {
-                createStmt.append("primary key (id asc) );");
+                createStmt.append("primary key (id asc) )");
             } else {
-                createStmt.append("primary key (id) );");
+                createStmt.append("primary key (id) )");
             }
+            if (!tableOptions.isEmpty()) {
+                createStmt.append(" ").append(tableOptions);
+            }
+            createStmt.append(";");
 
             Statement stmt = conn.createStatement();
             stmt.execute(createStmt.toString());
@@ -62,9 +72,17 @@ public class BulkloadUtils {
     }
 
     public static void createIndexes(Connection conn, int indexCount, String tableName) {
+        createIndexes(conn, indexCount, tableName, "");
+    }
+
+    // indexOptions is appended to each CREATE INDEX, e.g. "SPLIT INTO 3 TABLETS".
+    public static void createIndexes(Connection conn, int indexCount, String tableName,
+                                     String indexOptions) {
+        String suffix = indexOptions.isEmpty() ? "" : " " + indexOptions;
         List<String> ddls = new ArrayList<>();
         for (int i = 0; i < indexCount; i++) {
-            ddls.add(String.format("CREATE INDEX idx%d on %s(col%d);", i + 1, tableName, i + 1));
+            ddls.add(String.format("CREATE INDEX idx%d on %s(col%d)%s;", i + 1, tableName, i + 1,
+                suffix));
         }
         ddls.forEach(ddl -> {
             try (Statement stmt = conn.createStatement()) {

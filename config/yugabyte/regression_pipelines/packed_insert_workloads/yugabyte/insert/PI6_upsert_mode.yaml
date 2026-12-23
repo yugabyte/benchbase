@@ -25,7 +25,7 @@ microbenchmark:
         setAutoCommit: true
         create:
             - DROP TABLE IF EXISTS pi6_upsert;
-            - CREATE TABLE pi6_upsert (id bigint, g int, k int, c1 varchar(64), c2 varchar(64), PRIMARY KEY (id HASH));
+            - CREATE TABLE pi6_upsert (id bigint, g int, k int, c1 varchar(64), c2 varchar(64), PRIMARY KEY (id HASH)) SPLIT INTO 3 TABLETS;
         cleanup:
             - DROP TABLE IF EXISTS pi6_upsert;
         loadRules:
