@@ -6,7 +6,7 @@ password: {{password}}
 batchsize: 1
 isolation: TRANSACTION_REPEATABLE_READ
 loaderThreads: 4
-terminals: 1
+terminals: 21
 collect_pg_stat_statements: true
 use_dist_in_explain: true
 analyze_on_all_tables: true
@@ -14,7 +14,7 @@ yaml_version: v2.1
 yaml_change_description: Enabling analyze_on_all_tables
 targetCPU: 75
 toleranceCPU: 5
-optimalThreads: true
+optimalThreads: false
 samplingTime: 120
 time: 600
 works:
