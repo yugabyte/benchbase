@@ -9,7 +9,7 @@ loaderThreads: 4
 terminals: 1
 collect_pg_stat_statements: true
 use_dist_in_explain: true
-analyze_on_all_tables: true
+analyze_on_all_tables: false
 yaml_version: v2.1
 yaml_change_description: Enabling analyze_on_all_tables
 targetCPU: 75
